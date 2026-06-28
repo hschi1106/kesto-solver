@@ -1,6 +1,6 @@
 # kesto-solver
 
-`kesto-solver` is a C++20 solver for an 8x8 simultaneous block puzzle. A move
+`kesto-solver` is a C++20 solver for rectangular simultaneous block puzzles. A move
 applies one direction (`U`, `D`, `L`, or `R`) to every block: each block moves one
 cell when the destination is in bounds, is not a wall, and is not occupied by a
 block that remains in place. The puzzle is solved when the set of block cells
@@ -41,17 +41,14 @@ sample maps in `tests/maps`.
 ./build/kesto-solver \
   --input tests/maps/map07.txt \
   --algo astar \
-  --prune on \
-  --parallel off
+  --prune on
 ```
 
 Required options:
 
-- `--input <path>`: path to an 8x8 map file.
+- `--input <path>`: path to a rectangular map file.
 - `--algo bfs|astar`: search algorithm.
 - `--prune on|off`: enable or disable wall-component feasibility pruning.
-- `--parallel on|off`: accepted by the CLI, but parallelization is not currently
-  implemented. When enabled, the program warns and runs single-threaded.
 
 Optional options:
 
@@ -71,13 +68,13 @@ Example benchmark run:
   --algo astar \
   --heuristic auto \
   --prune on \
-  --parallel off \
   --benchmark
 ```
 
 ## Map Format
 
-Each input file must contain exactly 8 rows of exactly 8 characters.
+Each input file must contain a rectangular grid: at least one non-empty row, and
+every row must contain the same number of characters.
 
 | Character | Meaning |
 | --- | --- |

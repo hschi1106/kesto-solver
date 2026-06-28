@@ -15,7 +15,6 @@ struct Options {
     std::string input;
     std::string algo;
     bool prune = false;
-    bool parallel = false;
     bool benchmark = false;
     kesto::HeuristicMode heuristic = kesto::HeuristicMode::Auto;
 };
@@ -45,7 +44,6 @@ Options parse_args(int argc, char** argv) {
     bool saw_input = false;
     bool saw_algo = false;
     bool saw_prune = false;
-    bool saw_parallel = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -64,12 +62,6 @@ Options parse_args(int argc, char** argv) {
                 throw std::invalid_argument("--prune must be on or off");
             }
             saw_prune = true;
-        } else if (arg == "--parallel") {
-            const std::string value = require_value(i, argc, argv, arg);
-            if (!parse_on_off(value, options.parallel)) {
-                throw std::invalid_argument("--parallel must be on or off");
-            }
-            saw_parallel = true;
         } else if (arg == "--heuristic") {
             const std::string value = require_value(i, argc, argv, arg);
             const auto parsed = kesto::parse_heuristic_mode(value);
@@ -93,9 +85,6 @@ Options parse_args(int argc, char** argv) {
     }
     if (!saw_prune) {
         throw std::invalid_argument("--prune is required");
-    }
-    if (!saw_parallel) {
-        throw std::invalid_argument("--parallel is required");
     }
 
     return options;
@@ -130,10 +119,6 @@ int main(int argc, char** argv) {
     } catch (const std::exception& ex) {
         std::cerr << "Error: " << ex.what() << '\n';
         return 1;
-    }
-
-    if (options.parallel) {
-        std::cerr << "Warning: parallelization is not implemented yet; running single-threaded.\n";
     }
 
     kesto::Puzzle puzzle;

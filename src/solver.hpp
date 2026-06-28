@@ -24,12 +24,12 @@ struct SolveResult {
 };
 
 struct Parent {
-    State prev = 0;
+    State prev;
     char move = '\0';
 };
 
-std::string reconstruct_path(State start,
-                             State goal,
+std::string reconstruct_path(const State& start,
+                             const State& goal,
                              const std::unordered_map<State, Parent>& parents);
 
 SolveResult solve_bfs(const Puzzle& puzzle, bool prune);

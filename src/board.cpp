@@ -1,62 +1,127 @@
 #include "board.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <fstream>
+#include <limits>
+#include <ostream>
 #include <stdexcept>
 
 namespace kesto {
 
-int cell_id(int row, int col) {
-    return row * kBoardSize + col;
+namespace {
+
+int word_count_for_cells(int cell_count) {
+    return (cell_count + 63) / 64;
 }
 
-int row_of(int id) {
-    return id / kBoardSize;
+void validate_cell_count(int rows, int cols, std::string_view source_name) {
+    if (rows <= 0 || cols <= 0) {
+        throw std::invalid_argument(std::string(source_name) +
+                                    ": map dimensions must be positive");
+    }
+    if (rows > std::numeric_limits<int>::max() / cols) {
+        throw std::invalid_argument(std::string(source_name) + ": map is too large");
+    }
 }
 
-int col_of(int id) {
-    return id % kBoardSize;
+}  // namespace
+
+CellSet::CellSet(int cell_count) : words(word_count_for_cells(cell_count), 0) {}
+
+int Puzzle::cell_count() const {
+    validate_cell_count(rows, cols, "puzzle");
+    return rows * cols;
 }
 
-bool in_bounds(int row, int col) {
-    return row >= 0 && row < kBoardSize && col >= 0 && col < kBoardSize;
+int cell_id(const Puzzle& puzzle, int row, int col) {
+    return row * puzzle.cols + col;
 }
 
-Board cell_bit(int row, int col) {
-    return 1ULL << cell_id(row, col);
+int row_of(const Puzzle& puzzle, int id) {
+    return id / puzzle.cols;
 }
 
-Board cell_bit_id(int id) {
-    return 1ULL << id;
+int col_of(const Puzzle& puzzle, int id) {
+    return id % puzzle.cols;
 }
 
-int popcount(Board board) {
-    return std::popcount(board);
+bool in_bounds(const Puzzle& puzzle, int row, int col) {
+    return row >= 0 && row < puzzle.rows && col >= 0 && col < puzzle.cols;
 }
 
-std::vector<int> set_bits(Board board) {
+Board cell_bit(const Puzzle& puzzle, int row, int col) {
+    return cell_bit_id(puzzle, cell_id(puzzle, row, col));
+}
+
+Board cell_bit_id(const Puzzle& puzzle, int id) {
+    Board cells(puzzle.cell_count());
+    set_cell(cells, id);
+    return cells;
+}
+
+bool contains_cell(const CellSet& cells, int id) {
+    if (id < 0) {
+        return false;
+    }
+    const int word = id / 64;
+    if (word >= static_cast<int>(cells.words.size())) {
+        return false;
+    }
+    return (cells.words[word] & (1ULL << (id % 64))) != 0;
+}
+
+void set_cell(CellSet& cells, int id) {
+    if (id < 0 || id / 64 >= static_cast<int>(cells.words.size())) {
+        throw std::out_of_range("cell id is outside the cell set");
+    }
+    cells.words[id / 64] |= 1ULL << (id % 64);
+}
+
+bool intersects(const CellSet& lhs, const CellSet& rhs) {
+    const int words = static_cast<int>(std::min(lhs.words.size(), rhs.words.size()));
+    for (int i = 0; i < words; ++i) {
+        if ((lhs.words[i] & rhs.words[i]) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int popcount(const CellSet& cells) {
+    int count = 0;
+    for (uint64_t word : cells.words) {
+        count += std::popcount(word);
+    }
+    return count;
+}
+
+std::vector<int> set_bits(const CellSet& cells) {
     std::vector<int> ids;
-    ids.reserve(popcount(board));
-    while (board != 0) {
-        const int id = std::countr_zero(board);
-        ids.push_back(id);
-        board &= board - 1;
+    ids.reserve(popcount(cells));
+    for (int word_index = 0; word_index < static_cast<int>(cells.words.size()); ++word_index) {
+        uint64_t word = cells.words[word_index];
+        while (word != 0) {
+            const int bit = std::countr_zero(word);
+            ids.push_back(word_index * 64 + bit);
+            word &= word - 1;
+        }
     }
     return ids;
 }
 
-int destination_id(int id, Direction dir) {
-    const int row = row_of(id);
-    const int col = col_of(id);
+int destination_id(const Puzzle& puzzle, int id, Direction dir) {
+    const int row = row_of(puzzle, id);
+    const int col = col_of(puzzle, id);
     switch (dir) {
         case Direction::Up:
-            return row == 0 ? -1 : cell_id(row - 1, col);
+            return row == 0 ? -1 : cell_id(puzzle, row - 1, col);
         case Direction::Down:
-            return row == kBoardSize - 1 ? -1 : cell_id(row + 1, col);
+            return row == puzzle.rows - 1 ? -1 : cell_id(puzzle, row + 1, col);
         case Direction::Left:
-            return col == 0 ? -1 : cell_id(row, col - 1);
+            return col == 0 ? -1 : cell_id(puzzle, row, col - 1);
         case Direction::Right:
-            return col == kBoardSize - 1 ? -1 : cell_id(row, col + 1);
+            return col == puzzle.cols - 1 ? -1 : cell_id(puzzle, row, col + 1);
     }
     return -1;
 }
@@ -92,40 +157,58 @@ Direction direction_from_char(char move) {
 
 Puzzle parse_puzzle_lines(const std::vector<std::string>& lines,
                           std::string_view source_name) {
-    if (lines.size() != kBoardSize) {
-        throw std::invalid_argument(std::string(source_name) +
-                                    ": expected exactly 8 rows");
+    if (lines.empty()) {
+        throw std::invalid_argument(std::string(source_name) + ": map must contain at least one row");
     }
 
+    if (lines.front().empty()) {
+        throw std::invalid_argument(std::string(source_name) + ": rows must be non-empty");
+    }
+
+    if (lines.size() > static_cast<size_t>(std::numeric_limits<int>::max()) ||
+        lines.front().size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        throw std::invalid_argument(std::string(source_name) + ": map is too large");
+    }
+
+    const int rows = static_cast<int>(lines.size());
+    const int cols = static_cast<int>(lines.front().size());
+    validate_cell_count(rows, cols, source_name);
+
     Puzzle puzzle;
-    for (int row = 0; row < kBoardSize; ++row) {
+    puzzle.rows = rows;
+    puzzle.cols = cols;
+    puzzle.walls = Board(puzzle.cell_count());
+    puzzle.targets = Board(puzzle.cell_count());
+    puzzle.start = State(puzzle.cell_count());
+
+    for (int row = 0; row < puzzle.rows; ++row) {
         const std::string& line = lines[row];
         if (line.empty()) {
             throw std::invalid_argument(std::string(source_name) +
                                         ": rows must be non-empty");
         }
-        if (line.size() != kBoardSize) {
+        if (line.size() != static_cast<size_t>(puzzle.cols)) {
             throw std::invalid_argument(std::string(source_name) +
-                                        ": each row must contain exactly 8 characters");
+                                        ": each row must contain the same number of characters");
         }
 
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Board bit = cell_bit(row, col);
+        for (int col = 0; col < puzzle.cols; ++col) {
+            const int id = cell_id(puzzle, row, col);
             switch (line[col]) {
                 case '#':
-                    puzzle.walls |= bit;
+                    set_cell(puzzle.walls, id);
                     break;
                 case '.':
                     break;
                 case 'B':
-                    puzzle.start |= bit;
+                    set_cell(puzzle.start, id);
                     break;
                 case 'T':
-                    puzzle.targets |= bit;
+                    set_cell(puzzle.targets, id);
                     break;
                 case 'X':
-                    puzzle.start |= bit;
-                    puzzle.targets |= bit;
+                    set_cell(puzzle.start, id);
+                    set_cell(puzzle.targets, id);
                     break;
                 default:
                     throw std::invalid_argument(std::string(source_name) +
@@ -134,7 +217,7 @@ Puzzle parse_puzzle_lines(const std::vector<std::string>& lines,
         }
     }
 
-    if ((puzzle.walls & puzzle.start) != 0 || (puzzle.walls & puzzle.targets) != 0) {
+    if (intersects(puzzle.walls, puzzle.start) || intersects(puzzle.walls, puzzle.targets)) {
         throw std::invalid_argument(std::string(source_name) +
                                     ": walls cannot overlap blocks or targets");
     }
@@ -164,12 +247,24 @@ Puzzle parse_puzzle_file(const std::string& path) {
     return parse_puzzle_lines(lines, path);
 }
 
-std::vector<std::string> render_state(State state) {
-    std::vector<std::string> lines(kBoardSize, std::string(kBoardSize, '.'));
+std::vector<std::string> render_state(const Puzzle& puzzle, const State& state) {
+    std::vector<std::string> lines(puzzle.rows, std::string(puzzle.cols, '.'));
     for (int id : set_bits(state)) {
-        lines[row_of(id)][col_of(id)] = 'B';
+        lines[row_of(puzzle, id)][col_of(puzzle, id)] = 'B';
     }
     return lines;
+}
+
+std::ostream& operator<<(std::ostream& out, const CellSet& cells) {
+    out << "CellSet{";
+    for (int i = 0; i < static_cast<int>(cells.words.size()); ++i) {
+        if (i != 0) {
+            out << ',';
+        }
+        out << cells.words[i];
+    }
+    out << '}';
+    return out;
 }
 
 }  // namespace kesto

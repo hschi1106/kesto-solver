@@ -54,8 +54,8 @@ Heuristic::Heuristic(const Puzzle& puzzle, HeuristicMode mode)
         target_dist_.push_back(bfs_from_target(target));
     }
 
-    nearest_dist_.fill(INF);
-    for (int id = 0; id < kCellCount; ++id) {
+    nearest_dist_.assign(puzzle_.cell_count(), INF);
+    for (int id = 0; id < puzzle_.cell_count(); ++id) {
         for (const auto& dist : target_dist_) {
             nearest_dist_[id] = std::min(nearest_dist_[id], dist[id]);
         }
@@ -87,9 +87,8 @@ HeuristicMode Heuristic::select_auto_mode() const {
     return HeuristicMode::Nearest;
 }
 
-std::array<int, kCellCount> Heuristic::bfs_from_target(int target_id) const {
-    std::array<int, kCellCount> dist{};
-    dist.fill(INF);
+std::vector<int> Heuristic::bfs_from_target(int target_id) const {
+    std::vector<int> dist(puzzle_.cell_count(), INF);
     std::queue<int> q;
     dist[target_id] = 0;
     q.push(target_id);
@@ -98,8 +97,8 @@ std::array<int, kCellCount> Heuristic::bfs_from_target(int target_id) const {
         const int id = q.front();
         q.pop();
         for (Direction dir : kDirections) {
-            const int next = destination_id(id, dir);
-            if (next < 0 || (puzzle_.walls & cell_bit_id(next)) != 0) {
+            const int next = destination_id(puzzle_, id, dir);
+            if (next < 0 || contains_cell(puzzle_.walls, next)) {
                 continue;
             }
             if (dist[next] != INF) {

@@ -9,7 +9,7 @@ namespace kesto {
 
 struct ReplayResult {
     bool valid = false;
-    State final_state = 0;
+    State final_state;
     int steps = 0;
     std::string error;
 };

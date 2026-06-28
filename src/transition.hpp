@@ -4,6 +4,6 @@
 
 namespace kesto {
 
-State move_state(State state, Direction dir, const Puzzle& puzzle);
+State move_state(const State& state, Direction dir, const Puzzle& puzzle);
 
 }  // namespace kesto

@@ -1,16 +1,15 @@
 #include "pruning.hpp"
 
-#include <array>
 #include <queue>
+#include <vector>
 
 namespace kesto {
 
 bool wall_component_feasible(const Puzzle& puzzle) {
-    std::array<bool, kCellCount> seen{};
+    std::vector<bool> seen(puzzle.cell_count(), false);
 
-    for (int start = 0; start < kCellCount; ++start) {
-        const Board start_bit = cell_bit_id(start);
-        if (seen[start] || (puzzle.walls & start_bit) != 0) {
+    for (int start = 0; start < puzzle.cell_count(); ++start) {
+        if (seen[start] || contains_cell(puzzle.walls, start)) {
             continue;
         }
 
@@ -24,17 +23,16 @@ bool wall_component_feasible(const Puzzle& puzzle) {
             const int id = q.front();
             q.pop();
 
-            const Board bit = cell_bit_id(id);
-            if ((puzzle.start & bit) != 0) {
+            if (contains_cell(puzzle.start, id)) {
                 ++block_count;
             }
-            if ((puzzle.targets & bit) != 0) {
+            if (contains_cell(puzzle.targets, id)) {
                 ++target_count;
             }
 
             for (Direction dir : kDirections) {
-                const int next = destination_id(id, dir);
-                if (next < 0 || seen[next] || (puzzle.walls & cell_bit_id(next)) != 0) {
+                const int next = destination_id(puzzle, id, dir);
+                if (next < 0 || seen[next] || contains_cell(puzzle.walls, next)) {
                     continue;
                 }
                 seen[next] = true;

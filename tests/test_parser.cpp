@@ -18,21 +18,21 @@ void run_parser_tests() {
         auto lines = empty_map();
         lines[3] = "..BT....";
         const kesto::Puzzle puzzle = kesto::parse_puzzle_lines(lines, "valid");
+        EXPECT_EQ(puzzle.rows, 8);
+        EXPECT_EQ(puzzle.cols, 8);
         EXPECT_EQ(kesto::popcount(puzzle.start), 1);
         EXPECT_EQ(kesto::popcount(puzzle.targets), 1);
-        EXPECT_EQ(puzzle.walls, 0ULL);
+        EXPECT_EQ(kesto::popcount(puzzle.walls), 0);
     }
 
     {
-        auto lines = empty_map();
-        lines.pop_back();
-        EXPECT_THROWS(kesto::parse_puzzle_lines(lines, "too_few"));
+        const std::vector<std::string> lines;
+        EXPECT_THROWS(kesto::parse_puzzle_lines(lines, "empty"));
     }
 
     {
-        auto lines = empty_map();
-        lines.push_back("........");
-        EXPECT_THROWS(kesto::parse_puzzle_lines(lines, "too_many"));
+        std::vector<std::string> lines{""};
+        EXPECT_THROWS(kesto::parse_puzzle_lines(lines, "empty_row"));
     }
 
     {
@@ -63,10 +63,22 @@ void run_parser_tests() {
         auto lines = empty_map();
         lines[4] = "....X...";
         const kesto::Puzzle puzzle = kesto::parse_puzzle_lines(lines, "x");
-        const kesto::Board bit = kesto::cell_bit(4, 4);
+        const int id = kesto::cell_id(puzzle, 4, 4);
         EXPECT_EQ(kesto::popcount(puzzle.start), 1);
         EXPECT_EQ(kesto::popcount(puzzle.targets), 1);
-        EXPECT_TRUE((puzzle.start & bit) != 0);
-        EXPECT_TRUE((puzzle.targets & bit) != 0);
+        EXPECT_TRUE(kesto::contains_cell(puzzle.start, id));
+        EXPECT_TRUE(kesto::contains_cell(puzzle.targets, id));
+    }
+
+    {
+        const std::vector<std::string> lines{
+            "B.T",
+            "...",
+        };
+        const kesto::Puzzle puzzle = kesto::parse_puzzle_lines(lines, "variable");
+        EXPECT_EQ(puzzle.rows, 2);
+        EXPECT_EQ(puzzle.cols, 3);
+        EXPECT_TRUE(kesto::contains_cell(puzzle.start, kesto::cell_id(puzzle, 0, 0)));
+        EXPECT_TRUE(kesto::contains_cell(puzzle.targets, kesto::cell_id(puzzle, 0, 2)));
     }
 }

@@ -21,8 +21,8 @@ double elapsed_ms_since(Clock::time_point start) {
 
 }  // namespace
 
-std::string reconstruct_path(State start,
-                             State goal,
+std::string reconstruct_path(const State& start,
+                             const State& goal,
                              const std::unordered_map<State, Parent>& parents) {
     std::string path;
     State current = goal;
@@ -114,7 +114,7 @@ SolveResult solve_astar(const Puzzle& puzzle, bool prune, HeuristicMode mode) {
     }
 
     struct Node {
-        State state = 0;
+        State state;
         int g = 0;
         int f = 0;
     };

@@ -4,70 +4,68 @@ namespace kesto {
 
 namespace {
 
-void apply_cell(State state,
+void apply_cell(const State& state,
                 Direction dir,
                 const Puzzle& puzzle,
                 int id,
                 State& moved_from,
                 State& result) {
-    const Board bit = cell_bit_id(id);
-    if ((state & bit) == 0) {
+    if (!contains_cell(state, id)) {
         return;
     }
 
-    const int dest = destination_id(id, dir);
+    const int dest = destination_id(puzzle, id, dir);
     bool can_move = false;
     if (dest >= 0) {
-        const Board dest_bit = cell_bit_id(dest);
-        if ((puzzle.walls & dest_bit) == 0) {
-            if ((state & dest_bit) == 0) {
+        if (!contains_cell(puzzle.walls, dest)) {
+            if (!contains_cell(state, dest)) {
                 can_move = true;
-            } else if ((moved_from & dest_bit) != 0) {
+            } else if (contains_cell(moved_from, dest)) {
                 can_move = true;
             }
         }
     }
 
     if (can_move) {
-        moved_from |= bit;
-        result |= cell_bit_id(dest);
+        set_cell(moved_from, id);
+        set_cell(result, dest);
     } else {
-        result |= bit;
+        set_cell(result, id);
     }
 }
 
 }  // namespace
 
-State move_state(State state, Direction dir, const Puzzle& puzzle) {
-    State moved_from = 0;
-    State result = 0;
+State move_state(const State& state, Direction dir, const Puzzle& puzzle) {
+    State moved_from(puzzle.cell_count());
+    State result(puzzle.cell_count());
 
     switch (dir) {
         case Direction::Up:
-            for (int row = 0; row < kBoardSize; ++row) {
-                for (int col = 0; col < kBoardSize; ++col) {
-                    apply_cell(state, dir, puzzle, cell_id(row, col), moved_from, result);
+            for (int row = 0; row < puzzle.rows; ++row) {
+                for (int col = 0; col < puzzle.cols; ++col) {
+                    apply_cell(state, dir, puzzle, cell_id(puzzle, row, col), moved_from, result);
                 }
             }
             break;
         case Direction::Down:
-            for (int row = kBoardSize - 1; row >= 0; --row) {
-                for (int col = 0; col < kBoardSize; ++col) {
-                    apply_cell(state, dir, puzzle, cell_id(row, col), moved_from, result);
+            for (int row = puzzle.rows - 1; row >= 0; --row) {
+                for (int col = 0; col < puzzle.cols; ++col) {
+                    apply_cell(state, dir, puzzle, cell_id(puzzle, row, col), moved_from, result);
                 }
             }
             break;
         case Direction::Left:
-            for (int col = 0; col < kBoardSize; ++col) {
-                for (int row = 0; row < kBoardSize; ++row) {
-                    apply_cell(state, dir, puzzle, cell_id(row, col), moved_from, result);
+            for (int col = 0; col < puzzle.cols; ++col) {
+                for (int row = 0; row < puzzle.rows; ++row) {
+                    apply_cell(state, dir, puzzle, cell_id(puzzle, row, col), moved_from, result);
                 }
             }
             break;
         case Direction::Right:
-            for (int col = kBoardSize - 1; col >= 0; --col) {
-                for (int row = 0; row < kBoardSize; ++row) {
-                    apply_cell(state, dir, puzzle, cell_id(row, col), moved_from, result);
+            for (int col = puzzle.cols - 1; col >= 0; --col) {
+                for (int row = 0; row < puzzle.rows; ++row) {
+                    apply_cell(state, dir, puzzle, cell_id(puzzle, row, col), moved_from, result);
                 }
             }
             break;

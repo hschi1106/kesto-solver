@@ -2,7 +2,6 @@
 
 #include "board.hpp"
 
-#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,12 +35,12 @@ private:
     Puzzle puzzle_;
     HeuristicMode mode_ = HeuristicMode::Zero;
     std::vector<int> targets_;
-    std::vector<std::array<int, kCellCount>> target_dist_;
-    std::array<int, kCellCount> nearest_dist_{};
+    std::vector<std::vector<int>> target_dist_;
+    std::vector<int> nearest_dist_;
     std::unordered_map<State, int> cache_;
 
     HeuristicMode select_auto_mode() const;
-    std::array<int, kCellCount> bfs_from_target(int target_id) const;
+    std::vector<int> bfs_from_target(int target_id) const;
 
     int compute(State state) const;
     int compute_nearest(State state) const;

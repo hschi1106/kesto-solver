@@ -112,6 +112,28 @@ int main() {
             }
         }
 
+        const kesto::Puzzle rectangular = kesto::parse_puzzle_lines({
+            "BT........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+        }, "rectangular");
+        EXPECT_EQ(rectangular.rows, 7);
+        EXPECT_EQ(rectangular.cols, 10);
+        EXPECT_EQ(rectangular.cell_count(), 70);
+
+        const kesto::SolveResult rectangular_bfs = kesto::solve_bfs(rectangular, true);
+        expect_solution_replays(rectangular, rectangular_bfs);
+        EXPECT_EQ(rectangular_bfs.path.size(), 1);
+
+        const kesto::SolveResult rectangular_astar =
+            kesto::solve_astar(rectangular, true, kesto::HeuristicMode::Auto);
+        expect_solution_replays(rectangular, rectangular_astar);
+        EXPECT_EQ(rectangular_astar.path.size(), 1);
+
         const kesto::Puzzle unsolvable = kesto::parse_puzzle_lines({
             "B#######",
             "########",

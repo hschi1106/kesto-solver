@@ -10,19 +10,26 @@ namespace {
 
 struct TransitionFixture {
     kesto::Puzzle puzzle;
-    kesto::State state = 0;
+    kesto::State state;
 };
 
 TransitionFixture parse_fixture(const std::vector<std::string>& lines) {
     TransitionFixture fixture;
-    for (int row = 0; row < kesto::kBoardSize; ++row) {
-        for (int col = 0; col < kesto::kBoardSize; ++col) {
+    fixture.puzzle.rows = static_cast<int>(lines.size());
+    fixture.puzzle.cols = static_cast<int>(lines.front().size());
+    fixture.puzzle.walls = kesto::Board(fixture.puzzle.cell_count());
+    fixture.puzzle.targets = kesto::Board(fixture.puzzle.cell_count());
+    fixture.puzzle.start = kesto::State(fixture.puzzle.cell_count());
+    fixture.state = kesto::State(fixture.puzzle.cell_count());
+
+    for (int row = 0; row < fixture.puzzle.rows; ++row) {
+        for (int col = 0; col < fixture.puzzle.cols; ++col) {
             const char ch = lines[row][col];
-            const kesto::Board bit = kesto::cell_bit(row, col);
+            const int id = kesto::cell_id(fixture.puzzle, row, col);
             if (ch == '#') {
-                fixture.puzzle.walls |= bit;
+                kesto::set_cell(fixture.puzzle.walls, id);
             } else if (ch == 'B') {
-                fixture.state |= bit;
+                kesto::set_cell(fixture.state, id);
             }
         }
     }
@@ -30,13 +37,15 @@ TransitionFixture parse_fixture(const std::vector<std::string>& lines) {
     return fixture;
 }
 
-std::vector<std::string> render_fixture(kesto::State state, kesto::Board walls) {
-    std::vector<std::string> lines(kesto::kBoardSize, std::string(kesto::kBoardSize, '.'));
+std::vector<std::string> render_fixture(const kesto::Puzzle& puzzle,
+                                        const kesto::State& state,
+                                        const kesto::Board& walls) {
+    std::vector<std::string> lines(puzzle.rows, std::string(puzzle.cols, '.'));
     for (int id : kesto::set_bits(walls)) {
-        lines[kesto::row_of(id)][kesto::col_of(id)] = '#';
+        lines[kesto::row_of(puzzle, id)][kesto::col_of(puzzle, id)] = '#';
     }
     for (int id : kesto::set_bits(state)) {
-        lines[kesto::row_of(id)][kesto::col_of(id)] = 'B';
+        lines[kesto::row_of(puzzle, id)][kesto::col_of(puzzle, id)] = 'B';
     }
     return lines;
 }
@@ -46,7 +55,7 @@ void expect_move(const std::vector<std::string>& input,
                  const std::vector<std::string>& expected) {
     const TransitionFixture fixture = parse_fixture(input);
     const kesto::State moved = kesto::move_state(fixture.state, dir, fixture.puzzle);
-    EXPECT_TRUE(render_fixture(moved, fixture.puzzle.walls) == expected);
+    EXPECT_TRUE(render_fixture(fixture.puzzle, moved, fixture.puzzle.walls) == expected);
 }
 
 }  // namespace
@@ -138,5 +147,15 @@ void run_transition_tests() {
                     "........",
                     "........",
                     "........",
+                });
+
+    expect_move({
+                    "B..",
+                    "...",
+                },
+                kesto::Direction::Right,
+                {
+                    ".B.",
+                    "...",
                 });
 }
